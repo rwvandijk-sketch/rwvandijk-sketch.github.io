@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Projectnummer</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@4.28.1/lib/msal-browser.min.js" integrity="sha384-w3npYfIJbv2eo/ja8hSS2TEOK2sRJvKyWSEsJuzl1KVECJjiRlhVXmCUP+3VdOZM" crossorigin="anonymous"></script>
+<script src="config.js"></script>
+<script src="prj-core.js"></script>
+<style>
+ body{font-family:"Source Sans 3","Segoe UI",sans-serif;margin:12px;color:#222;font-size:14px}
+ h1{font-size:16px;color:#971B20;margin:0 0 8px}
+ button{background:#971B20;color:#fff;border:0;padding:6px 10px;margin:2px;border-radius:3px;cursor:pointer;font:inherit}
+ button.sec{background:#eee;color:#222}
+ input{padding:5px;font:inherit;width:90px}
+ #msg{margin:8px 0;min-height:20px}
+ #list{margin-top:6px}
+</style></head><body>
+<h1>Projectnummer in onderwerp</h1>
+<div><button id="auto">Uit map van oorspronkelijke mail</button></div>
+<div style="margin-top:8px">Handmatig: <input id="num" placeholder="PRJ123"> <button id="set">Zet</button></div>
+<div style="margin-top:8px"><button class="sec" id="load">Toon mijn PRJ-mappen</button></div>
+<div id="list"></div>
+<div id="msg"></div>
+<script>
+ var $ = function(i){return document.getElementById(i)};
+ function say(t){ $("msg").textContent = t; }
+ async function setTag(tag){
+   tag = (tag||"").trim().toUpperCase().replace(/\s+/g,"");
+   if(/^\d+$/.test(tag)) tag = "PRJ"+tag;
+   if(!/^PRJ\d+$/.test(tag)) return say("Ongeldig projectnummer. Gebruik bijvoorbeeld PRJ123.");
+   var item = Office.context.mailbox.item, s = await PRJ.getSubject(item);
+   await PRJ.setSubject(item, PRJ.replaceLeadingTag(s, tag)); say("Onderwerp bijgewerkt: ["+tag+"]");
+ }
+ Office.onReady(function(){
+   $("auto").onclick = async function(){
+     say("Bezig...");
+     try {
+       var item = Office.context.mailbox.item;
+       var ct = await PRJ.getComposeType(item);
+       if (ct.composeType==="newMail") return say("Dit is een nieuwe mail: er is geen oorspronkelijk bericht. Kies hieronder een project.");
+       var r = await PRJ.lookupTagForCompose(item, true);
+       if(!r.tag) return say("Oorspronkelijk bericht staat niet in een PRJ-map. Kies hieronder een project.");
+       await setTag(r.tag);
+     } catch(e){ say("Fout: "+(e.message||e.code||e)); }
+   };
+   $("set").onclick = function(){ setTag($("num").value).catch(function(e){say("Fout: "+(e.message||e))}); };
+   $("load").onclick = async function(){
+     say("Mappen ophalen..."); $("list").innerHTML="";
+     try {
+       var tags = await PRJ.listProjectFolders(true);
+       if(!tags.length) return say("Geen PRJ-mappen gevonden.");
+       tags.forEach(function(t){ var b=document.createElement("button"); b.textContent=t; b.onclick=function(){setTag(t).catch(function(e){say("Fout: "+(e.message||e))})}; $("list").appendChild(b); });
+       say(tags.length+" projectmappen.");
+     } catch(e){ say("Fout: "+(e.message||e.code||e)); }
+   };
+ });
+</script></body></html>
